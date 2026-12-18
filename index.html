@@ -162,7 +162,7 @@ const view = $('#view'), pagesEl = $('#pages');
 const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 const PEN_COLORS = ['#16171a', '#1f5fd6', '#d6262e', '#14853b', '#ff4f00'];
 const HL_COLORS = ['#ffe14d', '#7cf08a', '#ff8fd0', '#7cc8ff'];
-const SIZES = { pen: [1, 2, 3.6], hl: [9, 15, 24], er: [6, 14, 28] };
+const SIZES = { pen: [1.2, 2.2, 3.8], hl: [9, 15, 24], er: [6, 14, 28] };
 const HL_ALPHA = 0.4;
 const ZMIN = 0.4, ZMAX = 4;
 
@@ -422,7 +422,7 @@ function refreshVisible() { for (const p of S.pages) if (p.visible) renderPage(p
 
 /* ---------- stroke geometry (shared by screen and PDF export) ---------- */
 const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-const penW = (st, pt) => st.w * (0.35 + 1.3 * pt[2]);
+const penW = st => st.w; // every pen line is one even thickness; Pencil pressure is ignored
 // Pen strokes are a chain of quadratic pieces through point midpoints, each with its own width.
 function penSeg(st, i) { // i = 1..n-1
   const P = st.pts;
