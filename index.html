@@ -480,7 +480,7 @@ async function openBytes(bytes, name, strokes, fresh) {
 }
 function layout() {
   if (!S.pages.length) return;
-  const avail = Math.min(view.clientWidth - 24, 1100);
+  const avail = Math.min(view.clientWidth - 28, 1100);
   S.k = (avail / Math.max(...S.pages.map(p => p.w))) * S.zoom;
   for (const p of S.pages) { p.el.style.width = p.w * S.k + 'px'; p.el.style.height = p.h * S.k + 'px'; }
 }
