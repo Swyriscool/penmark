@@ -25,7 +25,7 @@ svg{display:block}
 .glass{background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(185%);backdrop-filter:blur(22px) saturate(185%);border:1px solid var(--gline);box-shadow:var(--gshadow),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 1px rgba(0,0,0,.04)}
 .ico{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
-#view{position:fixed;top:0;left:0;right:0;bottom:0;height:100lvh;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior:contain}
+#view{position:fixed;top:0;left:0;right:0;height:var(--fullh,100%);overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior:contain}
 #pages{display:flex;flex-direction:column;align-items:center;gap:18px;padding:calc(env(safe-area-inset-top) + 14px) 12px calc(env(safe-area-inset-bottom) + 90px);min-width:100%;width:max-content;transform-origin:0 0}
 .page{position:relative;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.12),0 6px 20px rgba(0,0,0,.06);touch-action:pan-x pan-y}
 body.fingerdraw .page{touch-action:none}
@@ -79,7 +79,7 @@ body.fingerdraw .page{touch-action:none}
 .pfoot button svg{width:18px;height:18px}
 .pfoot button:disabled{opacity:.35}
 
-#pageTag{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translateX(-50%);padding:7px 14px;border-radius:99px;font-size:13px;font-variant-numeric:tabular-nums;color:#3b3e45;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
+#pageTag{position:fixed;left:50%;top:calc(var(--fullh,100%) - env(safe-area-inset-bottom) - 52px);transform:translateX(-50%);padding:7px 14px;border-radius:99px;font-size:13px;font-variant-numeric:tabular-nums;color:#3b3e45;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
 #pageTag.show{opacity:1}
 #cursor{position:fixed;pointer-events:none;border-radius:50%;display:none;z-index:8}
 #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translate(-50%,-10px);padding:10px 16px;border-radius:16px;font-size:15px;max-width:min(80vw,460px);opacity:0;pointer-events:none;transition:.2s;z-index:20;text-align:center}
@@ -116,7 +116,7 @@ body.wheel #wtab{opacity:0;transform:translate(-8px,-50%);pointer-events:none}
 /* frosted edges: the page blurs as it scrolls under the status bar and the home bar */
 .edge{position:fixed;left:0;right:0;z-index:9;pointer-events:none;-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%)}
 #edgeTop{top:0;height:calc(env(safe-area-inset-top) + 6px);background:linear-gradient(rgba(28,30,36,.22),rgba(28,30,36,.06));-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
-#edgeBot{bottom:0;height:calc(env(safe-area-inset-bottom) + 22px);background:linear-gradient(rgba(236,237,240,0),rgba(236,237,240,.55));-webkit-mask-image:linear-gradient(transparent,#000 45%);mask-image:linear-gradient(transparent,#000 45%)}
+#edgeBot{top:calc(var(--fullh,100%) - env(safe-area-inset-bottom) - 22px);height:calc(env(safe-area-inset-bottom) + 22px);background:linear-gradient(rgba(236,237,240,0),rgba(236,237,240,.55));-webkit-mask-image:linear-gradient(transparent,#000 45%);mask-image:linear-gradient(transparent,#000 45%)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -780,8 +780,20 @@ function touchEnd(e) {
 view.addEventListener('touchend', touchEnd); view.addEventListener('touchcancel', e => { tap = null; touchEnd(e); });
 document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('gesturechange', e => e.preventDefault());
+/* Home screen web apps on iPad can be handed a view a little shorter than the screen, which leaves a strip at the
+   bottom. When opened from the home screen, size the page to the real screen so it reaches the bottom edge. */
+function fitScreen() {
+  const root = document.documentElement;
+  const standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  if (!standalone || !screen.width) { root.style.removeProperty('--fullh'); return; }
+  const land = innerWidth > innerHeight, h = land ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+  if (h > innerHeight + 1) root.style.setProperty('--fullh', h + 'px'); else root.style.removeProperty('--fullh');
+}
+fitScreen();
+window.addEventListener('orientationchange', () => setTimeout(fitScreen, 200));
 let resizeTimer;
 window.addEventListener('resize', () => {
+  fitScreen();
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
     if (!S.pages.length) return;
