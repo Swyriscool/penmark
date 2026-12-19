@@ -100,17 +100,16 @@ body.fingerdraw .page{touch-action:none}
 #busy div{padding:12px 18px;border-radius:16px;font-weight:500}
 
 /* hover wheel on the left edge */
-#wtab{position:fixed;left:calc(env(safe-area-inset-left) - 1px);top:50%;transform:translateY(-50%);width:14px;height:64px;border-radius:0 12px 12px 0;border-left:0;z-index:10;display:grid;place-items:center;transition:opacity .2s ease,transform .25s cubic-bezier(.2,.8,.2,1)}
+#wtab{position:fixed;left:calc(env(safe-area-inset-left) - 1px);top:50%;transform:translateY(-50%);width:14px;height:64px;border-radius:0 12px 12px 0;border-left:0;z-index:10;display:grid;place-items:center;transition:opacity .2s ease .12s,transform .3s cubic-bezier(.2,.8,.2,1) .12s}
+body.wheel #wtab{transition-delay:0s}
 #wtab::after{content:"";width:3px;height:22px;border-radius:2px;background:rgba(40,42,48,.3)}
 body.wheel #wtab{opacity:0;transform:translate(-8px,-50%);pointer-events:none}
 #wheel{position:fixed;left:0;top:0;width:0;height:0;z-index:15;visibility:hidden;touch-action:none}
 #wheel.vis{visibility:visible}
 #wheel:not(.open) *{pointer-events:none!important}
-#wdisc{position:absolute;border-radius:50%;pointer-events:auto;background:radial-gradient(circle at 60% 40%,rgba(255,255,255,.38),rgba(226,229,236,.22));-webkit-backdrop-filter:blur(16px) saturate(170%);backdrop-filter:blur(16px) saturate(170%);border:1px solid rgba(255,255,255,.6);box-shadow:0 12px 40px rgba(20,22,28,.18),inset 0 1px 0 rgba(255,255,255,.8);transform:scale(.35);opacity:0;transition:transform .32s cubic-bezier(.2,.9,.25,1),opacity .2s ease}
-#wheel.open #wdisc{transform:none;opacity:1}
-#witems button{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;display:grid;place-items:center;color:#2b2d33;background:rgba(255,255,255,.62);box-shadow:0 1px 3px rgba(0,0,0,.1),inset 0 0 0 1px rgba(255,255,255,.7);pointer-events:auto;opacity:0;scale:.6;transition:opacity .2s ease,scale .25s cubic-bezier(.2,.9,.25,1),box-shadow .15s}
-#wheel.open #witems button{opacity:var(--o,1);scale:1}
-#wheel.open #witems button.hot{scale:1.18}
+#wdisc{position:absolute;border-radius:50%;pointer-events:auto;background:radial-gradient(circle at 60% 40%,rgba(255,255,255,.38),rgba(226,229,236,.22));-webkit-backdrop-filter:blur(16px) saturate(170%);backdrop-filter:blur(16px) saturate(170%);border:1px solid rgba(255,255,255,.6);box-shadow:0 12px 40px rgba(20,22,28,.18),inset 0 1px 0 rgba(255,255,255,.8);transform:scale(.05);opacity:0;will-change:transform,opacity}
+#witems button{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;display:grid;place-items:center;color:#2b2d33;background:rgba(255,255,255,.62);box-shadow:0 1px 3px rgba(0,0,0,.1),inset 0 0 0 1px rgba(255,255,255,.7);pointer-events:auto;opacity:0;will-change:translate,opacity;transition:scale .15s ease,box-shadow .15s}
+#witems button.hot{scale:1.18}
 #witems button.on{box-shadow:0 0 0 2px rgba(22,23,26,.85),0 1px 4px rgba(0,0,0,.15)}
 #witems button i{display:block;border-radius:50%}
 #witems button svg{width:21px;height:21px}
@@ -258,7 +257,7 @@ $('#pRedo').addEventListener('click', () => { redo(); renderPicker(); });
 
 /* ---------- the wheel: hover the Pencil over the left tab and it opens into a half-hidden ring ----------
    The ring eases toward a target angle and settles on the nearest item, so turning it feels smooth. */
-const W = { open: false, rot: 0, target: 0, push: 0, raf: 0, R: 150, cx: 0, cy: 0, items: [], hot: -1, closeT: 0, hideT: 0, drag: null };
+const W = { open: false, rad: 0, anim: null, rot: 0, target: 0, push: 0, raf: 0, R: 150, cx: 0, cy: 0, items: [], hot: -1, closeT: 0, hideT: 0, drag: null };
 function wheelItems() {
   const ink = S.tool === 'er' ? S.ink : S.tool, cols = ink === 'hl' ? HL_COLORS : PEN_COLORS, cur = ink === 'hl' ? S.hlColor : S.penColor;
   const t = S.tool, sz = SIZES[t], fill = t === 'er' ? 'none;box-shadow:inset 0 0 0 2px #2b2d33' : t === 'hl' ? S.hlColor : S.penColor;
@@ -281,9 +280,9 @@ function openWheel() {
   const sel = W.items.findIndex(it => it.on && it.k === 'color'), mid = sel >= 0 ? sel : Math.max(0, W.items.findIndex(it => it.on));
   W.rot = W.target = -mid * WSTEP(); W.push = 0;
   buildWheel();
-  const wh = $('#wheel'); wh.classList.add('vis');
-  requestAnimationFrame(() => requestAnimationFrame(() => wh.classList.add('open')));
-  $('#scrim').classList.add('show'); tick();
+  W.rad = 0; W.anim = { from: 0, to: 1, t0: performance.now(), dur: 340 };
+  const wh = $('#wheel'); wh.classList.add('vis', 'open');
+  $('#scrim').classList.add('show'); placeWheel(); kick();
 }
 function buildWheel() {
   W.items = wheelItems();
@@ -291,30 +290,44 @@ function buildWheel() {
   placeWheel();
 }
 function placeWheel() {
-  const st = WSTEP(), btns = $('#witems').children;
+  const st = WSTEP(), btns = $('#witems').children, disc = $('#wdisc');
+  disc.style.transform = `scale(${(0.05 + 0.95 * W.rad).toFixed(4)})`; disc.style.opacity = Math.min(1, W.rad * 1.6).toFixed(3);
   for (let i = 0; i < W.items.length; i++) {
     let a = i * st + W.rot; a = Math.atan2(Math.sin(a), Math.cos(a));
     const b = btns[i], edge = Math.PI / 2 - Math.abs(a), o = Math.max(0, Math.min(1, edge / 0.35));
-    b.style.translate = `${W.cx + W.R * Math.cos(a)}px ${W.cy + W.R * Math.sin(a)}px`;
-    b.style.setProperty('--o', o.toFixed(3)); b.style.pointerEvents = o > 0.4 ? 'auto' : 'none';
+    const rr = W.R * W.rad;
+    b.style.translate = `${W.cx + rr * Math.cos(a)}px ${W.cy + rr * Math.sin(a)}px`;
+    b.style.opacity = (o * Math.min(1, W.rad * 1.4)).toFixed(3); b.style.pointerEvents = W.open && o > 0.4 ? 'auto' : 'none';
     b.classList.toggle('hot', i === W.hot);
   }
 }
+// out of the edge: a quick spring with a touch of overshoot; back in: an even ease
+const easeOut = t => 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2);
+const easeIn = t => t * t * (3 - 2 * t);
 function tick() {
-  W.raf = 0; if (!W.open) return;
+  W.raf = 0;
+  let moving = false;
+  if (W.anim) {
+    const t = Math.min(1, (performance.now() - W.anim.t0) / W.anim.dur), up = W.anim.to > W.anim.from;
+    W.rad = W.anim.from + (W.anim.to - W.anim.from) * (up ? easeOut(t) : easeIn(t));
+    if (t >= 1) { W.rad = W.anim.to; const done = W.anim; W.anim = null; if (!up && done.end) done.end(); }
+    else moving = true;
+  }
+  if (!W.open) { placeWheel(); if (moving) W.raf = requestAnimationFrame(tick); return; }
   if (W.push) W.target += W.push;
   else if (!W.drag) { const st = WSTEP(); W.target = Math.round(W.target / st) * st; } // settle on an item
   const d = W.target - W.rot;
   W.rot += Math.abs(d) < 1e-4 ? d : d * 0.2;
   placeWheel();
-  if (W.push || W.drag || Math.abs(W.target - W.rot) > 1e-4) W.raf = requestAnimationFrame(tick);
+  if (moving || W.push || W.drag || Math.abs(W.target - W.rot) > 1e-4) W.raf = requestAnimationFrame(tick);
 }
-function kick() { if (!W.raf && W.open) W.raf = requestAnimationFrame(tick); }
+function kick() { if (!W.raf && (W.open || W.anim)) W.raf = requestAnimationFrame(tick); }
 function closeWheel() {
   if (!W.open) return; W.open = false; W.push = 0; W.hot = -1; clearTimeout(W.closeT); W.closeT = 0;
   const wh = $('#wheel'); wh.classList.remove('open');
   document.body.classList.remove('wheel'); $('#scrim').classList.remove('show');
-  W.hideT = setTimeout(() => wh.classList.remove('vis'), 320);
+  W.anim = { from: W.rad, to: 0, t0: performance.now(), dur: 220, end: () => { if (!W.open) wh.classList.remove('vis'); } };
+  kick();
 }
 function wheelHover(e) {
   const dx = e.clientX - W.cx, dy = e.clientY - W.cy, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
