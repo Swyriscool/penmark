@@ -100,20 +100,20 @@ body.fingerdraw .page{touch-action:none}
 #busy div{padding:12px 18px;border-radius:16px;font-weight:500}
 
 /* hover wheel on the left edge */
-#wtab{position:fixed;left:calc(env(safe-area-inset-left) - 1px);top:50%;transform:translateY(-50%);width:20px;height:84px;border-radius:0 16px 16px 0;border-left:0;z-index:10;display:grid;place-items:center;transition:opacity .15s}
-#wtab::after{content:"";width:4px;height:30px;border-radius:2px;background:rgba(40,42,48,.35)}
-#wtab .sw{position:absolute;right:-5px;width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 2px #fff;top:8px}
-body.wheel #wtab{opacity:0;pointer-events:none}
-#wheel{position:fixed;left:0;top:0;width:0;height:0;z-index:15;display:none;touch-action:none}
-body.wheel #wheel{display:block}
-#wdisc{position:absolute;border-radius:50%;pointer-events:auto;animation:wopen .18s ease-out;background:linear-gradient(145deg,rgba(236,238,242,.78),rgba(214,217,224,.55));border-color:rgba(255,255,255,.85);box-shadow:0 14px 44px rgba(20,22,28,.26),0 2px 6px rgba(20,22,28,.12),inset 0 1px 0 #fff}
-@keyframes wopen{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
-#witems button{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;display:grid;place-items:center;color:#2b2d33;background:rgba(255,255,255,.72);box-shadow:0 1px 4px rgba(0,0,0,.14),inset 0 0 0 1px rgba(255,255,255,.9);transition:transform .1s;pointer-events:auto}
-#witems button.hot{transform:scale(1.2)}
-#witems button.on{box-shadow:0 0 0 2.5px var(--ink),0 2px 6px rgba(0,0,0,.18)}
+#wtab{position:fixed;left:calc(env(safe-area-inset-left) - 1px);top:50%;transform:translateY(-50%);width:14px;height:64px;border-radius:0 12px 12px 0;border-left:0;z-index:10;display:grid;place-items:center;transition:opacity .2s ease,transform .25s cubic-bezier(.2,.8,.2,1)}
+#wtab::after{content:"";width:3px;height:22px;border-radius:2px;background:rgba(40,42,48,.3)}
+body.wheel #wtab{opacity:0;transform:translate(-8px,-50%);pointer-events:none}
+#wheel{position:fixed;left:0;top:0;width:0;height:0;z-index:15;visibility:hidden;touch-action:none}
+#wheel.vis{visibility:visible}
+#wheel:not(.open) *{pointer-events:none!important}
+#wdisc{position:absolute;border-radius:50%;pointer-events:auto;background:radial-gradient(circle at 60% 40%,rgba(255,255,255,.38),rgba(226,229,236,.22));-webkit-backdrop-filter:blur(16px) saturate(170%);backdrop-filter:blur(16px) saturate(170%);border:1px solid rgba(255,255,255,.6);box-shadow:0 12px 40px rgba(20,22,28,.18),inset 0 1px 0 rgba(255,255,255,.8);transform:scale(.35);opacity:0;transition:transform .32s cubic-bezier(.2,.9,.25,1),opacity .2s ease}
+#wheel.open #wdisc{transform:none;opacity:1}
+#witems button{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;display:grid;place-items:center;color:#2b2d33;background:rgba(255,255,255,.62);box-shadow:0 1px 3px rgba(0,0,0,.1),inset 0 0 0 1px rgba(255,255,255,.7);pointer-events:auto;opacity:0;scale:.6;transition:opacity .2s ease,scale .25s cubic-bezier(.2,.9,.25,1),box-shadow .15s}
+#wheel.open #witems button{opacity:var(--o,1);scale:1}
+#wheel.open #witems button.hot{scale:1.18}
+#witems button.on{box-shadow:0 0 0 2px rgba(22,23,26,.85),0 1px 4px rgba(0,0,0,.15)}
 #witems button i{display:block;border-radius:50%}
-#witems button svg{width:22px;height:22px}
-#wlabel{position:absolute;font-size:13px;font-weight:600;color:#2b2d33;white-space:nowrap;pointer-events:none;transform:translateY(-50%)}
+#witems button svg{width:21px;height:21px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -149,8 +149,8 @@ body.wheel #wheel{display:block}
 </div>
 
 
-<button id="wtab" class="glass" aria-label="Open the tool wheel"><span class="sw"></span></button>
-<div id="wheel" aria-label="Tool wheel"><div id="wdisc" class="glass"></div><div id="witems"></div><div id="wlabel"></div></div>
+<button id="wtab" class="glass" aria-label="Open the tool wheel"></button>
+<div id="wheel" aria-label="Tool wheel"><div id="wdisc"></div><div id="witems"></div></div>
 <div id="pageTag" class="glass"></div>
 <div id="cursor"></div>
 <div id="toast" class="glass" role="status" aria-live="polite"></div>
@@ -216,7 +216,6 @@ function renderRail() {
   $('#penBtn').classList.toggle('on', S.tool !== 'er');
   $('#erBtn').classList.toggle('on', S.tool === 'er');
   $('#penBtn .dot').style.background = S.ink === 'hl' ? S.hlColor : S.penColor;
-  $('#wtab .sw').style.background = S.ink === 'hl' ? S.hlColor : S.penColor;
 }
 function setTool(t) {
   S.tool = t; if (t !== 'er') S.ink = t;
@@ -257,97 +256,114 @@ $('#pUndo').addEventListener('click', () => { undo(); renderPicker(); });
 $('#pRedo').addEventListener('click', () => { redo(); renderPicker(); });
 
 
-/* ---------- the wheel: hover the Pencil over the left tab and it opens into a half-hidden ring ---------- */
-const W = { open: false, rot: 0, vel: 0, raf: 0, R: 150, cy: 0, items: [], hot: -1, closeT: 0, drag: null };
+/* ---------- the wheel: hover the Pencil over the left tab and it opens into a half-hidden ring ----------
+   The ring eases toward a target angle and settles on the nearest item, so turning it feels smooth. */
+const W = { open: false, rot: 0, target: 0, push: 0, raf: 0, R: 150, cx: 0, cy: 0, items: [], hot: -1, closeT: 0, hideT: 0, drag: null };
 function wheelItems() {
   const ink = S.tool === 'er' ? S.ink : S.tool, cols = ink === 'hl' ? HL_COLORS : PEN_COLORS, cur = ink === 'hl' ? S.hlColor : S.penColor;
-  const szT = S.tool, sz = SIZES[szT];
+  const t = S.tool, sz = SIZES[t], fill = t === 'er' ? 'none;box-shadow:inset 0 0 0 2px #2b2d33' : t === 'hl' ? S.hlColor : S.penColor;
   return [
-    { k: 'tool', v: 'pen', name: 'Pen', on: S.tool === 'pen', html: `<svg class="ico" viewBox="0 0 24 24">${ICONS.pen}</svg>` },
-    { k: 'tool', v: 'hl', name: 'Marker', on: S.tool === 'hl', html: `<svg class="ico" viewBox="0 0 24 24">${ICONS.hl}</svg>` },
-    { k: 'tool', v: 'er', name: 'Eraser', on: S.tool === 'er', html: `<svg class="ico" viewBox="0 0 24 24">${ICONS.er}</svg>` },
-    ...cols.map(c => ({ k: 'color', v: c, name: 'Color', on: c === cur && S.tool !== 'er', html: `<i style="width:30px;height:30px;background:${c}"></i>` })),
-    ...sz.map((w, i) => { const d = [6, 11, 17][i]; return { k: 'size', v: i, name: ['Thin', 'Medium', 'Thick'][i], on: S.size[szT] === i, html: `<i style="width:${d}px;height:${d}px;background:${S.tool === 'er' ? 'none;box-shadow:inset 0 0 0 2px #2b2d33' : S.tool === 'hl' ? S.hlColor : S.penColor}"></i>` }; }),
-    { k: 'undo', name: 'Undo', html: '<svg class="ico" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>' },
-    { k: 'redo', name: 'Redo', html: '<svg class="ico" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>' }
+    ...['pen', 'hl', 'er'].map(v => ({ k: 'tool', v, name: { pen: 'Pen', hl: 'Marker', er: 'Eraser' }[v], on: t === v, html: `<svg class="ico" viewBox="0 0 24 24">${ICONS[v]}</svg>` })),
+    ...cols.map(c => ({ k: 'color', v: c, name: 'Color', on: c === cur && t !== 'er', html: `<i style="width:28px;height:28px;background:${c}"></i>` })),
+    ...sz.map((w, i) => { const d = [6, 11, 17][i]; return { k: 'size', v: i, name: ['Thin', 'Medium', 'Thick'][i], on: S.size[t] === i, html: `<i style="width:${d}px;height:${d}px;background:${fill}"></i>` }; })
   ];
 }
 const WSTEP = () => 2 * Math.PI / W.items.length;
 function openWheel() {
-  if (W.open) return; closeMenu(); closePicker(); hideCursor();
+  if (W.open) return; closeMenu(); closePicker(); hideCursor(); clearTimeout(W.hideT);
   W.open = true; document.body.classList.add('wheel');
-  W.R = Math.min(170, Math.max(130, innerHeight * 0.2)); W.cy = innerHeight / 2;
-  const left = (parseFloat(getComputedStyle($('#wtab')).left) || 0);
-  W.cx = left;
-  const disc = $('#wdisc'), D = (W.R + 40) * 2;
-  disc.style.cssText = `left:${W.cx - D / 2}px;top:${W.cy - D / 2}px;width:${D}px;height:${D}px`;
-  buildWheel(); $('#scrim').classList.add('show');
+  W.R = Math.min(165, Math.max(125, innerHeight * 0.19)); W.cy = innerHeight / 2;
+  W.cx = parseFloat(getComputedStyle($('#wtab')).left) || 0;
+  const D = (W.R + 38) * 2;
+  $('#wdisc').style.cssText = `left:${W.cx - D / 2}px;top:${W.cy - D / 2}px;width:${D}px;height:${D}px`;
+  W.items = wheelItems();
+  // start with the current color (or tool) in the middle of the visible half
+  const sel = W.items.findIndex(it => it.on && it.k === 'color'), mid = sel >= 0 ? sel : Math.max(0, W.items.findIndex(it => it.on));
+  W.rot = W.target = -mid * WSTEP(); W.push = 0;
+  buildWheel();
+  const wh = $('#wheel'); wh.classList.add('vis');
+  requestAnimationFrame(() => requestAnimationFrame(() => wh.classList.add('open')));
+  $('#scrim').classList.add('show'); tick();
 }
 function buildWheel() {
   W.items = wheelItems();
-  $('#witems').innerHTML = W.items.map((it, i) => `<button data-w="${i}" class="${it.on ? 'on' : ''}" aria-label="${it.name}">${it.html}</button>`).join('');
+  $('#witems').innerHTML = W.items.map((it, i) => `<button data-w="${i}" class="${it.on ? 'on' : ''}" aria-label="${it.name}" style="transition-delay:${W.open && !$('#wheel').classList.contains('open') ? 0 : 0}ms">${it.html}</button>`).join('');
   placeWheel();
 }
 function placeWheel() {
   const st = WSTEP(), btns = $('#witems').children;
-  W.items.forEach((it, i) => {
-    let a = i * st + W.rot - Math.PI / 2 + st / 2; a = Math.atan2(Math.sin(a), Math.cos(a));
-    const b = btns[i], vis = Math.abs(a) < Math.PI / 2 - 0.05;
-    b.style.left = (W.cx + W.R * Math.cos(a)) + 'px'; b.style.top = (W.cy + W.R * Math.sin(a)) + 'px';
-    b.style.opacity = vis ? Math.min(1, (Math.PI / 2 - Math.abs(a)) * 3) : 0; b.style.pointerEvents = vis ? 'auto' : 'none';
+  for (let i = 0; i < W.items.length; i++) {
+    let a = i * st + W.rot; a = Math.atan2(Math.sin(a), Math.cos(a));
+    const b = btns[i], edge = Math.PI / 2 - Math.abs(a), o = Math.max(0, Math.min(1, edge / 0.35));
+    b.style.translate = `${W.cx + W.R * Math.cos(a)}px ${W.cy + W.R * Math.sin(a)}px`;
+    b.style.setProperty('--o', o.toFixed(3)); b.style.pointerEvents = o > 0.4 ? 'auto' : 'none';
     b.classList.toggle('hot', i === W.hot);
-  });
-  const lab = $('#wlabel');
-  if (W.hot >= 0 && W.items[W.hot] && W.items[W.hot].k !== 'color') { const b = btns[W.hot]; lab.textContent = W.items[W.hot].name; lab.style.left = (parseFloat(b.style.left) + 32) + 'px'; lab.style.top = b.style.top; }
-  else lab.textContent = '';
+  }
 }
+function tick() {
+  W.raf = 0; if (!W.open) return;
+  if (W.push) W.target += W.push;
+  else if (!W.drag) { const st = WSTEP(); W.target = Math.round(W.target / st) * st; } // settle on an item
+  const d = W.target - W.rot;
+  W.rot += Math.abs(d) < 1e-4 ? d : d * 0.2;
+  placeWheel();
+  if (W.push || W.drag || Math.abs(W.target - W.rot) > 1e-4) W.raf = requestAnimationFrame(tick);
+}
+function kick() { if (!W.raf && W.open) W.raf = requestAnimationFrame(tick); }
 function closeWheel() {
-  if (!W.open) return; W.open = false; W.vel = 0; W.hot = -1; clearTimeout(W.closeT);
+  if (!W.open) return; W.open = false; W.push = 0; W.hot = -1; clearTimeout(W.closeT); W.closeT = 0;
+  const wh = $('#wheel'); wh.classList.remove('open');
   document.body.classList.remove('wheel'); $('#scrim').classList.remove('show');
-}
-function spin() {
-  W.raf = 0; if (!W.open || !W.vel) return;
-  W.rot += W.vel; placeWheel(); W.raf = requestAnimationFrame(spin);
+  W.hideT = setTimeout(() => wh.classList.remove('vis'), 320);
 }
 function wheelHover(e) {
-  // where the Pencil is around the ring: near the top or bottom end, the ring turns to show more
   const dx = e.clientX - W.cx, dy = e.clientY - W.cy, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
-  if (r > W.R + 90) { if (!W.closeT) W.closeT = setTimeout(closeWheel, 450); W.vel = 0; return; }
+  if (r > W.R + 80) { W.push = 0; if (!W.closeT) W.closeT = setTimeout(closeWheel, 380); return; }
   clearTimeout(W.closeT); W.closeT = 0;
-  const edge = Math.PI / 2 - 0.55;
-  W.vel = r > W.R * 0.45 && Math.abs(a) > edge ? Math.sign(a) * -Math.min(0.05, (Math.abs(a) - edge) * 0.09) : 0;
-  let best = -1, bd = 34; const btns = $('#witems').children;
-  for (let i = 0; i < btns.length; i++) { if (btns[i].style.pointerEvents === 'none') continue; const d = Math.hypot(e.clientX - parseFloat(btns[i].style.left), e.clientY - parseFloat(btns[i].style.top)); if (d < bd) { bd = d; best = i; } }
+  // near the top or bottom end of the ring, it turns; the closer to the end, the faster (eased)
+  const start = Math.PI / 2 - 0.62, depth = Math.max(0, Math.min(1, (Math.abs(a) - start) / 0.5));
+  W.push = r > W.R * 0.5 && depth > 0 ? -Math.sign(a) * 0.045 * depth * depth : 0;
+  let best = -1, bd = 32; const btns = $('#witems').children, st = WSTEP();
+  for (let i = 0; i < W.items.length; i++) {
+    if (btns[i].style.pointerEvents === 'none') continue;
+    let ai = i * st + W.rot; ai = Math.atan2(Math.sin(ai), Math.cos(ai));
+    const d = Math.hypot(e.clientX - (W.cx + W.R * Math.cos(ai)), e.clientY - (W.cy + W.R * Math.sin(ai)));
+    if (d < bd) { bd = d; best = i; }
+  }
   if (best !== W.hot) { W.hot = best; placeWheel(); }
-  if (W.vel && !W.raf) W.raf = requestAnimationFrame(spin);
+  kick();
 }
 function pickWheel(i) {
   const it = W.items[i]; if (!it) return;
   if (it.k === 'tool') { setTool(it.v); buildWheel(); return; }
-  if (it.k === 'color') { if (S.tool === 'er') S.tool = S.ink; if (S.ink === 'hl') S.hlColor = it.v; else S.penColor = it.v; renderRail(); savePrefs(); buildWheel(); setTimeout(closeWheel, 180); return; }
-  if (it.k === 'size') { S.size[S.tool] = it.v; savePrefs(); buildWheel(); setTimeout(closeWheel, 180); return; }
-  if (it.k === 'undo') { undo(); return; }
-  if (it.k === 'redo') { redo(); return; }
+  if (it.k === 'color') { if (S.tool === 'er') S.tool = S.ink; if (S.ink === 'hl') S.hlColor = it.v; else S.penColor = it.v; renderRail(); savePrefs(); buildWheel(); setTimeout(closeWheel, 140); return; }
+  if (it.k === 'size') { S.size[S.tool] = it.v; savePrefs(); buildWheel(); setTimeout(closeWheel, 140); }
 }
 $('#wtab').addEventListener('pointerenter', e => { if (e.pointerType === 'pen') openWheel(); });
 $('#wtab').addEventListener('pointermove', e => { if (e.pointerType === 'pen' && e.buttons === 0) openWheel(); });
 $('#wtab').addEventListener('click', openWheel);
 document.addEventListener('pointermove', e => {
   if (!W.open) return;
-  if (W.drag && e.pointerId === W.drag.id) { W.rot = W.drag.rot0 + (e.clientY - W.drag.y) / W.R; W.drag.moved = W.drag.moved || Math.abs(e.clientY - W.drag.y) > 6; placeWheel(); return; }
-  if (e.pointerType === 'pen' && e.buttons === 0) wheelHover(e);
-  else if (e.pointerType === 'mouse' && e.buttons === 0) wheelHover(e);
+  if (W.drag && e.pointerId === W.drag.id) {
+    const now = performance.now(), dy = e.clientY - W.drag.ly;
+    W.drag.v = dy / Math.max(8, now - W.drag.lt); W.drag.ly = e.clientY; W.drag.lt = now;
+    if (Math.abs(e.clientY - W.drag.y) > 6) W.drag.moved = true;
+    W.target = W.drag.rot0 + (e.clientY - W.drag.y) / W.R; kick(); return;
+  }
+  if ((e.pointerType === 'pen' || e.pointerType === 'mouse') && e.buttons === 0) wheelHover(e);
 }, true);
 $('#wheel').addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation();
   const b = e.target.closest('[data-w]');
-  W.drag = { id: e.pointerId, y: e.clientY, rot0: W.rot, moved: false, btn: b ? +b.dataset.w : -1 };
+  W.push = 0; W.drag = { id: e.pointerId, y: e.clientY, ly: e.clientY, lt: performance.now(), v: 0, rot0: W.target, moved: false, btn: b ? +b.dataset.w : -1 };
 });
 document.addEventListener('pointerup', e => {
   if (!W.drag || e.pointerId !== W.drag.id) return;
   const d = W.drag; W.drag = null;
-  if (!d.moved && d.btn >= 0) pickWheel(d.btn);
+  if (d.moved) { W.target += d.v * 220 / W.R; kick(); } // a flick carries on a little, then settles
+  else if (d.btn >= 0) pickWheel(d.btn);
 }, true);
+$('#wheel').addEventListener('wheel', e => { e.preventDefault(); W.target -= e.deltaY / (W.R * 1.5); W.push = 0; kick(); }, { passive: false });
 
 /* ---------- three-dots menu ---------- */
 function openMenu() { closePicker(); updateMenu(); $('#menu').classList.add('show'); $('#scrim').classList.add('show'); }
@@ -506,12 +522,36 @@ function refreshVisible() { for (const p of S.pages) if (p.visible) renderPage(p
 
 /* ---------- strokes: one smooth even-width path (same math for screen and PDF) ---------- */
 const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+/* Strokes are drawn as smooth Bézier curves, not straight pieces: the points get a light smoothing pass to take out
+   hand jitter, then each span becomes a cubic curve whose handles follow the neighbouring points. The same curves go
+   into the exported PDF, so lines stay clean at any zoom. */
+function smoothed(P) {
+  if (P.length < 4) return P;
+  const out = [P[0]];
+  for (let i = 1; i < P.length - 1; i++) out.push([(P[i - 1][0] + 2 * P[i][0] + P[i + 1][0]) / 4, (P[i - 1][1] + 2 * P[i][1] + P[i + 1][1]) / 4]);
+  out.push(P[P.length - 1]); return out;
+}
+function curves(raw) {
+  const P = smoothed(smoothed(raw)), n = P.length, segs = [];
+  if (n < 2) return segs;
+  const d = []; for (let i = 0; i < n - 1; i++) d.push(Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) || 1e-6);
+  const tan = i => { // direction at point i, sized per unit length
+    const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)];
+    const L = (i > 0 ? d[i - 1] : 0) + (i < n - 1 ? d[i] : 0) || 1e-6;
+    return [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+  };
+  let t0 = tan(0);
+  for (let i = 0; i < n - 1; i++) {
+    const t1 = tan(i + 1), k = d[i] / 3;
+    segs.push([P[i], [P[i][0] + t0[0] * k, P[i][1] + t0[1] * k], [P[i + 1][0] - t1[0] * k, P[i + 1][1] - t1[1] * k], P[i + 1]]);
+    t0 = t1;
+  }
+  return segs;
+}
 function tracePath(ctx, P) {
   ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]);
   if (P.length === 1) { ctx.lineTo(P[0][0] + 0.01, P[0][1]); return; }
-  if (P.length === 2) { ctx.lineTo(P[1][0], P[1][1]); return; }
-  for (let i = 1; i < P.length - 1; i++) { const m = mid(P[i], P[i + 1]); ctx.quadraticCurveTo(P[i][0], P[i][1], m[0], m[1]); }
-  ctx.lineTo(P[P.length - 1][0], P[P.length - 1][1]);
+  for (const [, c1, c2, e] of curves(P)) ctx.bezierCurveTo(c1[0], c1[1], c2[0], c2[1], e[0], e[1]);
 }
 function drawStroke(ctx, st, s, extra) {
   ctx.setTransform(s, 0, 0, s, 0, 0); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -567,8 +607,8 @@ function addPoint([x, y], exact) {
   const P = cur.st.pts, last = P[P.length - 1];
   if (last) {
     const d = Math.hypot(x - last[0], y - last[1]);
-    if (!exact && d < 0.35 / S.k) return;
-    if (!exact) { const a = Math.min(1, 0.45 + d * S.k / 30); x = last[0] + (x - last[0]) * a; y = last[1] + (y - last[1]) * a; }
+    if (!exact && d < 0.6 / S.k) return;
+    if (!exact) { const a = Math.min(1, 0.6 + d * S.k / 40); x = last[0] + (x - last[0]) * a; y = last[1] + (y - last[1]) * a; }
     else if (d < 0.05) return;
   }
   P.push([Math.round(x * 100) / 100, Math.round(y * 100) / 100]);
@@ -656,31 +696,55 @@ function setZoom(z, ax, ay) {
    a two-finger tap undoes and a three-finger tap redoes. */
 let pinch = null, tap = null;
 const tdist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+/* A tap with two fingers undoes, three fingers redoes. It only counts when the fingers land together,
+   barely move and lift quickly, and not while or just after the Pencil is writing (so a resting palm is ignored). */
+function tapStart(e) {
+  const now = performance.now();
+  if (!tap) {
+    if (cur && cur.type === 'pen' || now - lastPen < 600) { tap = { bad: true, starts: {} }; }
+    else tap = { t: now, n: 0, starts: {}, bad: false };
+  }
+  for (const t of e.changedTouches) {
+    tap.starts[t.identifier] = [t.clientX, t.clientY];
+    if (now - (tap.t || now) > 160 && Object.keys(tap.starts).length > 1) tap.late = true;
+  }
+  tap.n = Math.max(tap.n || 0, e.touches.length);
+}
+function tapMove(e) {
+  if (!tap) return;
+  for (const t of e.changedTouches) { const s0 = tap.starts[t.identifier]; if (s0 && Math.hypot(t.clientX - s0[0], t.clientY - s0[1]) > 12) tap.bad = true; }
+}
+function tapEnd(e) {
+  if (!tap || e.touches.length) return;
+  const t = tap; tap = null;
+  if (t.bad || t.late || performance.now() - t.t > 320 || performance.now() - lastPen < 600) return;
+  if (t.n === 2) { if (S.undo.length) { undo(); flash('Undo'); } }
+  else if (t.n === 3) { if (S.redo.length) { redo(); flash('Redo'); } }
+}
+function flash(msg) { toast(msg, 700); }
 view.addEventListener('touchstart', e => {
   for (const t of e.changedTouches) if (t.touchType === 'stylus') { e.preventDefault(); return; }
+  tapStart(e);
   if (cur && cur.type === 'pen') { e.preventDefault(); return; }
   const n = e.touches.length;
-  if (n === 1) tap = { t: performance.now(), n: 1, moved: false, x: e.touches[0].clientX, y: e.touches[0].clientY };
-  else if (tap && !tap.moved) tap.n = Math.max(tap.n, n);
   if (n === 2 && S.pages.length) {
     e.preventDefault();
     if (cur && cur.type === 'touch') abortStroke();
     const [a, b] = e.touches, vr = view.getBoundingClientRect();
     const mx = (a.clientX + b.clientX) / 2 - vr.left, my = (a.clientY + b.clientY) / 2 - vr.top;
-    pinch = { d0: tdist(a, b), mx, my, ox: view.scrollLeft + mx, oy: view.scrollTop + my, r: 1, sx: view.scrollLeft, sy: view.scrollTop };
-    pagesEl.style.transformOrigin = `${pinch.ox}px ${pinch.oy}px`;
+    pinch = { d0: tdist(a, b), mx, my, r: 1, sx: view.scrollLeft, sy: view.scrollTop };
+    pagesEl.style.transformOrigin = `${view.scrollLeft + mx}px ${view.scrollTop + my}px`;
   } else if (n >= 3) e.preventDefault();
   else if (S.fingerDraw && e.target.closest('.page')) e.preventDefault();
 }, { passive: false });
 view.addEventListener('touchmove', e => {
-  if (tap && e.touches.length === 1 && Math.hypot(e.touches[0].clientX - tap.x, e.touches[0].clientY - tap.y) > 10) tap.moved = true;
+  tapMove(e);
   if (pinch && e.touches.length >= 2) {
     e.preventDefault();
     const [a, b] = e.touches, vr = view.getBoundingClientRect();
     const r = tdist(a, b) / pinch.d0, mx = (a.clientX + b.clientX) / 2 - vr.left, my = (a.clientY + b.clientY) / 2 - vr.top;
-    if (Math.abs(r - 1) > 0.05 || Math.hypot(mx - pinch.mx, my - pinch.my) > 12) { if (tap) tap.moved = true; }
+    if (tap && (Math.abs(r - 1) > 0.05)) tap.bad = true;
     pinch.r = Math.max(ZMIN / S.zoom, Math.min(ZMAX / S.zoom, r));
-    // two fingers also pan
     view.scrollLeft = pinch.sx - (mx - pinch.mx); view.scrollTop = pinch.sy - (my - pinch.my);
     pagesEl.style.transformOrigin = `${view.scrollLeft + mx}px ${view.scrollTop + my}px`; pinch.cx = mx; pinch.cy = my;
     pagesEl.style.transform = `scale(${pinch.r})`;
@@ -693,15 +757,9 @@ function touchEnd(e) {
     const pz = pinch; pinch = null; pagesEl.style.transform = ''; pagesEl.style.transformOrigin = '';
     if (Math.abs(pz.r - 1) > 0.02) setZoom(S.zoom * pz.r, pz.cx ?? pz.mx, pz.cy ?? pz.my);
   }
-  if (e.touches.length === 0 && tap) {
-    const t = tap; tap = null;
-    if (!t.moved && performance.now() - t.t < 350) {
-      if (t.n === 2 && S.undo.length) { undo(); toast('Undo'); }
-      else if (t.n === 3 && S.redo.length) { redo(); toast('Redo'); }
-    }
-  }
+  tapEnd(e);
 }
-view.addEventListener('touchend', touchEnd); view.addEventListener('touchcancel', touchEnd);
+view.addEventListener('touchend', touchEnd); view.addEventListener('touchcancel', e => { tap = null; touchEnd(e); });
 document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('gesturechange', e => e.preventDefault());
 let resizeTimer;
@@ -721,8 +779,7 @@ function exportStroke(page, st, vp) {
   const T = pt => { const q = vp.convertToPdfPoint(pt[0], pt[1]); return q[0].toFixed(2) + ' ' + (-q[1]).toFixed(2); };
   const P = st.pts; let d = 'M ' + T(P[0]);
   if (P.length === 1) d += ' L ' + T([P[0][0] + 0.01, P[0][1]]);
-  else if (P.length === 2) d += ' L ' + T(P[1]);
-  else { for (let i = 1; i < P.length - 1; i++) d += ' Q ' + T(P[i]) + ' ' + T(mid(P[i], P[i + 1])); d += ' L ' + T(P[P.length - 1]); }
+  else for (const [, c1, c2, e] of curves(P)) d += ' C ' + T(c1) + ' ' + T(c2) + ' ' + T(e);
   const o = { x: 0, y: 0, borderColor: hexRgb(st.c), borderWidth: st.w, borderLineCap: PDFLib.LineCapStyle.Round };
   if (st.t === 'hl') { o.borderOpacity = HL_ALPHA; o.blendMode = PDFLib.BlendMode.Multiply; }
   page.drawSvgPath(d, o);
